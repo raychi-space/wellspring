@@ -30,6 +30,12 @@ mvn package
 
 [历史数据库迁移工作流](.github/workflows/legacy-migration.yml) 在迁移工具、SQL 或 Java 迁移、Maven 配置及其测试变更时运行，也可手动触发。它用隔离的 MySQL 8.4 和 PostgreSQL 17 验证历史 MySQL schema 升级及 V14–V16 的离线复制、指纹核对和失败回滚。历史库可用 Compose 的 `legacy-mysql` profile 启动，离线迁移仍使用 JAR 中的 `DatabaseTransfer --copy/--verify`。
 
+### 拾阅
+
+拾阅数据由 AIHOT 提供。公开站读取 `GET /api/v1/public/reading/discovery`，管理台通过 `/api/v1/admin/reading/aihot/` 下的接口管理 RSS、模型和限额。为本机 AIHOT 配置 `RAYCHI_READING_AIHOT_URL`，管理操作还需要与本地 AIHOT API 匹配的 `RAYCHI_READING_AIHOT_MANAGEMENT_TOKEN`。
+
+关闭连接或上游中断时，公开接口返回可用的近期缓存或 `available: false`。旧博客抓取、标题翻译、书架和来源写接口已退役。现有 `reading_settings`、`reading_sources`、`reading_articles` 和 Agent Core 助手均保留。
+
 ### 管理员昵称
 
 `PUT /api/v1/auth/nickname` 使用当前管理员会话和 CSRF，接受 `{nickname}`。服务端去除首尾空白，要求 1–100 个 UTF-16 码元，并拒绝控制字符。成功返回更新后的会话；重复保存同一昵称也返回成功。昵称只供管理台显示，登录用户名、密码、凭据版本与已有会话保持原值。
