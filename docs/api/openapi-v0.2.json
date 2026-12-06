@@ -5216,6 +5216,71 @@
       }
     },
     "/admin/trash/{id}": {
+      "get": {
+        "summary": "管理员只读预览回收站工作稿",
+        "description": "读取最后保存的标题、Markdown 正文和封面。仅限回收站内容，状态不符或不存在时返回 404。预览不改变版本、修订或公开状态。托管图片通过管理附件接口读取。",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "统一错误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "summary": "永久删除回收站内容及所属附件和修订",
         "security": [
@@ -9100,6 +9165,29 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "TrashPreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "bodyMarkdown",
+          "coverUrl"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "bodyMarkdown": {
+            "type": "string"
+          },
+          "coverUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
