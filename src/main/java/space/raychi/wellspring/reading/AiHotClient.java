@@ -31,7 +31,7 @@ public class AiHotClient {
 
     @Autowired
     public AiHotClient(ObjectMapper json, @Value("${raychi.reading.aihot.url:http://127.0.0.1:18071}") String base,
-            @Value("${raychi.reading.aihot.enabled:false}") boolean enabled,
+            @Value("${raychi.reading.aihot.enabled:true}") boolean enabled,
             @Value("${raychi.reading.aihot.management-token:}") String managementToken) {
         URI uri = URI.create(base);
         if (uri.getScheme() == null || !Set.of("http", "https").contains(uri.getScheme()) || uri.getHost() == null

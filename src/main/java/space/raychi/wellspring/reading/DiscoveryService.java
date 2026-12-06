@@ -37,8 +37,8 @@ public class DiscoveryService {
         if (!keys.containsAll(query.keySet()) || !Set.of("daily", "weekly", "monthly").contains(period)
                 || cursor.length() > 4096 || (!cursor.isEmpty() && !cursor.matches("[A-Za-z0-9_.~-]+"))) throw invalid();
         if (view.equals("reports")) validateKey(period, key);
-        var page = json.createObjectNode().put("mode", client.enabled ? "aihot" : "legacy").put("view", view)
-                .put("period", period).put("key", key).put("available", true).put("stale", false);
+        var page = json.createObjectNode().put("mode", "aihot").put("view", view)
+                .put("period", period).put("key", key).put("available", client.enabled).put("stale", false);
         page.putArray("items"); page.putArray("issues"); page.putNull("report"); page.putNull("nextCursor"); page.putNull("updatedAt");
         if (!client.enabled) return page;
         String cacheKey = view + ":" + period + ":" + key + ":" + cursor;
@@ -83,8 +83,8 @@ public class DiscoveryService {
             }
             catch (AiHotClient.Unavailable | IllegalStateException ignored) { /* Public, safe state only. */ }
         }
-        ObjectNode state = json.createObjectNode().put("mode", client.enabled ? "aihot" : "legacy")
-                .put("configured", client.enabled).put("connected", connected).put("legacyActive", !client.enabled);
+        ObjectNode state = json.createObjectNode().put("mode", "aihot")
+                .put("configured", client.enabled).put("connected", connected).put("legacyActive", false);
         state.put("managementConfigured", client.managementConfigured());
         time(state, "checkedAt", checkedAt); time(state, "lastSuccessAt", successAt); time(state, "updatedAt", updatedAt);
         return state;

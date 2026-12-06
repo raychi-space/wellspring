@@ -36,6 +36,20 @@ class DiscoveryServiceTest {
     }
     @AfterEach void stop() { upstream.stop(0); }
 
+    @Test void disabledConnectionKeepsAiHotAsTheOnlyContentSource() {
+        var client = new AiHotClient(json, "http://127.0.0.1:" + upstream.getAddress().getPort(), false);
+        var disabled = new DiscoveryService(client, json, clock);
+        var page = disabled.page(Map.of("view", "latest"));
+        assertEquals("aihot", page.path("mode").asText());
+        assertFalse(page.path("available").asBoolean());
+        assertTrue(page.path("items").isEmpty());
+        var state = disabled.status();
+        assertEquals("aihot", state.path("mode").asText());
+        assertFalse(state.path("configured").asBoolean());
+        assertFalse(state.path("legacyActive").asBoolean());
+        assertEquals(0, hits.get());
+    }
+
     @Test void latestWhitelistsFieldsAndUrlsPreservesTextAndCursor() throws Exception {
         body = """
             {"schemaVersion":1,"secret":"do-not-expose","items":[
