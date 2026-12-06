@@ -34,7 +34,7 @@ mvn package
 
 拾阅数据由 AIHOT 提供。公开站读取 `GET /api/v1/public/reading/discovery`，管理台通过 `/api/v1/admin/reading/aihot/` 下的接口管理 RSS、模型和限额。为本机 AIHOT 配置 `RAYCHI_READING_AIHOT_URL`，管理操作还需要与本地 AIHOT API 匹配的 `RAYCHI_READING_AIHOT_MANAGEMENT_TOKEN`。
 
-关闭连接或上游中断时，公开接口返回可用的近期缓存或 `available: false`。旧博客抓取、标题翻译、书架和来源写接口已退役。现有 `reading_settings`、`reading_sources`、`reading_articles` 和 Agent Core 助手均保留。
+关闭连接时，公开接口返回 `available: false`。已启用连接但上游中断时，接口可返回同一查询的近期缓存；没有可用缓存时返回 `available: false`。旧博客抓取、标题翻译、书架和来源写接口已退役。现有 `reading_settings`、`reading_sources`、`reading_articles` 和 Agent Core 助手均保留。
 
 ### 管理员昵称
 
