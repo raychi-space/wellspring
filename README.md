@@ -36,6 +36,10 @@ mvn package
 
 关闭连接时，公开接口返回 `available: false`。已启用连接但上游中断时，接口可返回同一查询的近期缓存；没有可用缓存时返回 `available: false`。旧博客抓取、标题翻译、书架和来源写接口已退役。现有 `reading_settings`、`reading_sources`、`reading_articles` 和 Agent Core 助手均保留。
 
+### 回收站预览
+
+已登录管理员可用 `GET /api/v1/admin/trash/{id}` 查看最后保存的标题、Markdown 正文和封面。响应使用 `Cache-Control: no-store`，正文中的托管图片由管理附件接口读取。草稿、已发布内容及已永久删除的内容在这个接口上均返回 404。
+
 ### 管理员昵称
 
 `PUT /api/v1/auth/nickname` 使用当前管理员会话和 CSRF，接受 `{nickname}`。服务端去除首尾空白，要求 1–100 个 UTF-16 码元，并拒绝控制字符。成功返回更新后的会话；重复保存同一昵称也返回成功。昵称只供管理台显示，登录用户名、密码、凭据版本与已有会话保持原值。

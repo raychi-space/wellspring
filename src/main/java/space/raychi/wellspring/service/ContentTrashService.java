@@ -8,6 +8,7 @@ import space.raychi.wellspring.api.ApiException;
 import space.raychi.wellspring.api.PageResponse;
 import space.raychi.wellspring.dto.AdminArticle;
 import space.raychi.wellspring.dto.TrashItem;
+import space.raychi.wellspring.dto.TrashPreview;
 import space.raychi.wellspring.dto.VersionInput;
 import space.raychi.wellspring.entity.ArticleEntity;
 import space.raychi.wellspring.entity.TrashItemEntity;
@@ -33,6 +34,13 @@ public class ContentTrashService {
         if (page<1 || pageSize<1 || pageSize>50 || page>Integer.MAX_VALUE/pageSize) throw bad();
         return new PageResponse<>(articles.selectTrash(pageSize,(page-1)*pageSize).stream().map(ContentTrashService::item).toList(),
             page,pageSize,articles.countTrash());
+    }
+    @Transactional(readOnly=true)
+    public TrashPreview preview(String id) {
+        var row = articles.selectById(id, false)
+                .filter(content -> "TRASHED".equals(content.status()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ARTICLE_NOT_FOUND", "内容不存在。"));
+        return new TrashPreview(row.draftTitle(), row.draftBody(), row.draftCover());
     }
     @Transactional
     public TrashItem trash(String id, VersionInput input) {

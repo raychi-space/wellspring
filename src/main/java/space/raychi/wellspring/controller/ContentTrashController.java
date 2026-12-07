@@ -6,6 +6,7 @@ import space.raychi.wellspring.api.ApiResponses;
 import space.raychi.wellspring.api.PageResponse;
 import space.raychi.wellspring.dto.AdminArticle;
 import space.raychi.wellspring.dto.TrashItem;
+import space.raychi.wellspring.dto.TrashPreview;
 import space.raychi.wellspring.dto.VersionInput;
 import space.raychi.wellspring.service.ContentTrashService;
 
@@ -16,6 +17,10 @@ public class ContentTrashController {
     @GetMapping("/api/v1/admin/trash")
     ResponseEntity<PageResponse<TrashItem>> list(@RequestParam(defaultValue="1") int page,
             @RequestParam(defaultValue="20") int pageSize) { return ApiResponses.okNoStore(trash.list(page,pageSize)); }
+    @GetMapping("/api/v1/admin/trash/{id}")
+    ResponseEntity<TrashPreview> preview(@PathVariable String id) {
+        return ApiResponses.okNoStore(trash.preview(id));
+    }
     @PostMapping("/api/v1/admin/contents/{id}/trash")
     ResponseEntity<TrashItem> move(@PathVariable String id,@RequestBody VersionInput input) {
         return ApiResponses.okNoStore(trash.trash(id,input));

@@ -78,6 +78,11 @@ class ContentTrashTest {
             assertThat(moved.version()).isEqualTo(item.version()+1);
             assertThat(moved.trashedAt()).isNotNull();
             final String id=item.id(),slug=item.slug();
+            var preview = trash.preview(id);
+            assertThat(preview.title()).isEqualTo(item.title());
+            assertThat(preview.bodyMarkdown()).isEqualTo(item.bodyMarkdown());
+            assertThat(preview.coverUrl()).isEqualTo(item.coverUrl());
+            assertThat(articles.selectById(id,false).orElseThrow().version()).isEqualTo(moved.version());
             assertThatThrownBy(()->contents.getAdmin(id)).isInstanceOf(ApiException.class);
             assertThatThrownBy(()->contents.getPublic(type,slug)).isInstanceOf(ApiException.class);
             assertThatThrownBy(()->history.list(id,1,20)).isInstanceOf(ApiException.class);
@@ -94,6 +99,7 @@ class ContentTrashTest {
                 assertThatThrownBy(()->assets.upload(id,png())).isInstanceOf(ApiException.class);
             }
             var restored=trash.restore(id,new VersionInput(moved.version()));
+            assertThatThrownBy(() -> trash.preview(id)).isInstanceOf(ApiException.class);
             assertThat(restored.status()).isEqualTo("DRAFT");
             assertThat(restored.version()).isEqualTo(item.version()+2);
             assertThat(restored.bodyMarkdown()).isEqualTo(item.bodyMarkdown());
@@ -160,6 +166,9 @@ class ContentTrashTest {
     }
     @Test void httpAuthCsrfParametersVersionAndTrashOnlyPurge() throws Exception {
         var row=create("POST");String id=row.id();String move="/api/v1/admin/contents/"+id+"/trash";
+        String detail="/api/v1/admin/trash/"+id;
+        mvc.perform(get(detail)).andExpect(status().isUnauthorized());
+        mvc.perform(get(detail).with(user("owner"))).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/admin/trash")).andExpect(status().isUnauthorized());
         mvc.perform(post(move).with(user("owner")).contentType("application/json").content("{\"expectedVersion\":0}")).andExpect(status().isForbidden());
         mvc.perform(post(move).with(user("owner")).with(csrf()).contentType("application/json").content("{}")).andExpect(status().isBadRequest());
@@ -168,12 +177,16 @@ class ContentTrashTest {
         mvc.perform(post(move).with(user("owner")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":0}")).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
         mvc.perform(get("/api/v1/admin/trash").with(user("owner"))).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
             .andExpect(header().exists("X-Request-Id")).andExpect(jsonPath("$.items[0].bodyMarkdown").doesNotExist());
+        mvc.perform(get(detail).with(user("owner"))).andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control","no-store"))
+            .andExpect(jsonPath("$.bodyMarkdown").isString()).andExpect(jsonPath("$.publicBody").doesNotExist());
         mvc.perform(get("/api/v1/admin/trash?page=0").with(user("owner"))).andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/admin/contents/"+id).with(user("owner"))).andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/admin/trash/"+id+"/restore").with(user("owner")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":0}")).andExpect(status().isConflict());
         mvc.perform(delete("/api/v1/admin/trash/"+id+"?expectedVersion=1").with(user("owner"))).andExpect(status().isForbidden());
         mvc.perform(delete("/api/v1/admin/trash/"+id+"?expectedVersion=-1").with(user("owner")).with(csrf())).andExpect(status().isBadRequest());
         mvc.perform(delete("/api/v1/admin/trash/"+id+"?expectedVersion=1").with(user("owner")).with(csrf())).andExpect(status().isNoContent()).andExpect(header().string("Cache-Control","no-store"));
+        mvc.perform(get(detail).with(user("owner"))).andExpect(status().isNotFound());
     }
     private AdminArticle create(String type){var row=contents.create(type,null);ids.add(row.id());return row;}
     private AdminArticle save(AdminArticle row,String title,UploadedAsset image){return contents.save(row.id(),new ArticleInput(row.version(),row.slug(),title,title+"摘要","# "+title+"\n\n正文"+(image==null?"":"\n\n![图]("+image.url()+")"),List.of("回收验收"),image==null?null:image.url(),row.category(),true));}
