@@ -168,25 +168,25 @@ class ContentTrashTest {
         var row=create("POST");String id=row.id();String move="/api/v1/admin/contents/"+id+"/trash";
         String detail="/api/v1/admin/trash/"+id;
         mvc.perform(get(detail)).andExpect(status().isUnauthorized());
-        mvc.perform(get(detail).with(user("owner"))).andExpect(status().isNotFound());
+        mvc.perform(get(detail).with(user("owner").roles("ADMIN"))).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/admin/trash")).andExpect(status().isUnauthorized());
-        mvc.perform(post(move).with(user("owner")).contentType("application/json").content("{\"expectedVersion\":0}")).andExpect(status().isForbidden());
-        mvc.perform(post(move).with(user("owner")).with(csrf()).contentType("application/json").content("{}")).andExpect(status().isBadRequest());
-        mvc.perform(post(move).with(user("owner")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":-1}")).andExpect(status().isBadRequest());
-        mvc.perform(delete("/api/v1/admin/trash/"+id+"?expectedVersion=0").with(user("owner")).with(csrf())).andExpect(status().isNotFound());
-        mvc.perform(post(move).with(user("owner")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":0}")).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
-        mvc.perform(get("/api/v1/admin/trash").with(user("owner"))).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+        mvc.perform(post(move).with(user("owner").roles("ADMIN")).contentType("application/json").content("{\"expectedVersion\":0}")).andExpect(status().isForbidden());
+        mvc.perform(post(move).with(user("owner").roles("ADMIN")).with(csrf()).contentType("application/json").content("{}")).andExpect(status().isBadRequest());
+        mvc.perform(post(move).with(user("owner").roles("ADMIN")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":-1}")).andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/v1/admin/trash/"+id+"?expectedVersion=0").with(user("owner").roles("ADMIN")).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post(move).with(user("owner").roles("ADMIN")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":0}")).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
+        mvc.perform(get("/api/v1/admin/trash").with(user("owner").roles("ADMIN"))).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
             .andExpect(header().exists("X-Request-Id")).andExpect(jsonPath("$.items[0].bodyMarkdown").doesNotExist());
-        mvc.perform(get(detail).with(user("owner"))).andExpect(status().isOk())
+        mvc.perform(get(detail).with(user("owner").roles("ADMIN"))).andExpect(status().isOk())
             .andExpect(header().string("Cache-Control","no-store"))
             .andExpect(jsonPath("$.bodyMarkdown").isString()).andExpect(jsonPath("$.publicBody").doesNotExist());
-        mvc.perform(get("/api/v1/admin/trash?page=0").with(user("owner"))).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/v1/admin/contents/"+id).with(user("owner"))).andExpect(status().isNotFound());
-        mvc.perform(post("/api/v1/admin/trash/"+id+"/restore").with(user("owner")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":0}")).andExpect(status().isConflict());
-        mvc.perform(delete("/api/v1/admin/trash/"+id+"?expectedVersion=1").with(user("owner"))).andExpect(status().isForbidden());
-        mvc.perform(delete("/api/v1/admin/trash/"+id+"?expectedVersion=-1").with(user("owner")).with(csrf())).andExpect(status().isBadRequest());
-        mvc.perform(delete("/api/v1/admin/trash/"+id+"?expectedVersion=1").with(user("owner")).with(csrf())).andExpect(status().isNoContent()).andExpect(header().string("Cache-Control","no-store"));
-        mvc.perform(get(detail).with(user("owner"))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/admin/trash?page=0").with(user("owner").roles("ADMIN"))).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/admin/contents/"+id).with(user("owner").roles("ADMIN"))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/admin/trash/"+id+"/restore").with(user("owner").roles("ADMIN")).with(csrf()).contentType("application/json").content("{\"expectedVersion\":0}")).andExpect(status().isConflict());
+        mvc.perform(delete("/api/v1/admin/trash/"+id+"?expectedVersion=1").with(user("owner").roles("ADMIN"))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/admin/trash/"+id+"?expectedVersion=-1").with(user("owner").roles("ADMIN")).with(csrf())).andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/v1/admin/trash/"+id+"?expectedVersion=1").with(user("owner").roles("ADMIN")).with(csrf())).andExpect(status().isNoContent()).andExpect(header().string("Cache-Control","no-store"));
+        mvc.perform(get(detail).with(user("owner").roles("ADMIN"))).andExpect(status().isNotFound());
     }
     private AdminArticle create(String type){var row=contents.create(type,null);ids.add(row.id());return row;}
     private AdminArticle save(AdminArticle row,String title,UploadedAsset image){return contents.save(row.id(),new ArticleInput(row.version(),row.slug(),title,title+"摘要","# "+title+"\n\n正文"+(image==null?"":"\n\n![图]("+image.url()+")"),List.of("回收验收"),image==null?null:image.url(),row.category(),true));}

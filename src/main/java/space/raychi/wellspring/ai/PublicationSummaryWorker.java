@@ -37,7 +37,15 @@ public class PublicationSummaryWorker {
                 var job = jobs.get(id).orElse(null);
                 if (job == null) continue;
                 try { advance(job); }
-                catch (ApiException ex) { jobs.finish(job.jobId(), "FAILED", ex.code()); }
+                catch (ApiException ex) {
+                    if (ex.status().is5xxServerError()) {
+                        if (job.startedAt() != null && Instant.now().isAfter(job.startedAt().plusSeconds(150))) {
+                            jobs.finish(job.jobId(), "FAILED", "TIMEOUT");
+                        }
+                    } else {
+                        jobs.finish(job.jobId(), "FAILED", ex.code());
+                    }
+                }
                 catch (RuntimeException ex) { jobs.finish(job.jobId(), "FAILED", "SUMMARY_UNAVAILABLE"); }
             }
         } finally { lock.unlock(); }

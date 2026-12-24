@@ -133,7 +133,7 @@ class ContentFlowTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void staleSettingsSaveReturnsConflictOverHttp() throws Exception {
         String staleInput = json.writeValueAsString(settings.adminSettings());
         mvc.perform(put("/api/v1/admin/settings").with(csrf()).contentType(MediaType.APPLICATION_JSON)
@@ -144,7 +144,7 @@ class ContentFlowTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void legacyArticleEndpointsRejectPostAndThoughtIds() throws Exception {
         for (String type : List.of("POST", "THOUGHT")) {
             var content = contents.create("POST", null);

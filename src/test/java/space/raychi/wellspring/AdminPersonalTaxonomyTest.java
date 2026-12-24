@@ -76,16 +76,16 @@ class AdminPersonalTaxonomyTest {
         var before = settings.adminSettings();
         mvc.perform(multipart("/api/v1/admin/profile/avatar").file(file).param("version", ""+before.version()).with(csrf()))
             .andExpect(status().isUnauthorized());
-        mvc.perform(multipart("/api/v1/admin/profile/avatar").file(file).param("version", ""+before.version()).with(user("admin")))
+        mvc.perform(multipart("/api/v1/admin/profile/avatar").file(file).param("version", ""+before.version()).with(user("admin").roles("ADMIN")))
             .andExpect(status().isForbidden());
         mvc.perform(multipart("/api/v1/admin/profile/avatar").file(new MockMultipartFile("file", "fake.png", "image/png", "not an image".getBytes()))
-            .param("version", ""+before.version()).with(user("admin")).with(csrf())).andExpect(status().isBadRequest());
+            .param("version", ""+before.version()).with(user("admin").roles("ADMIN")).with(csrf())).andExpect(status().isBadRequest());
         mvc.perform(multipart("/api/v1/admin/profile/avatar").file(new MockMultipartFile("file", "big.png", "image/png", new byte[5*1024*1024+1]))
-            .param("version", ""+before.version()).with(user("admin")).with(csrf())).andExpect(status().isPayloadTooLarge());
+            .param("version", ""+before.version()).with(user("admin").roles("ADMIN")).with(csrf())).andExpect(status().isPayloadTooLarge());
         // Exactly 5 MiB is accepted, including files above the previous 2 MiB limit.
         var boundary = new MockMultipartFile("file", "boundary.png", "image/png",
                 java.util.Arrays.copyOf(buffer.toByteArray(), 5 * 1024 * 1024));
-        mvc.perform(multipart("/api/v1/admin/profile/avatar").file(boundary).param("version", ""+before.version()).with(user("admin")).with(csrf()))
+        mvc.perform(multipart("/api/v1/admin/profile/avatar").file(boundary).param("version", ""+before.version()).with(user("admin").roles("ADMIN")).with(csrf()))
             .andExpect(status().isOk());
         var saved = settings.publicSettings();
         assertThat(saved.version()).isEqualTo(before.version()+1);
@@ -97,11 +97,11 @@ class AdminPersonalTaxonomyTest {
         assertThat(decoded.getWidth()).isEqualTo(512);
         assertThat(decoded.getHeight()).isEqualTo(341);
         mvc.perform(head(saved.avatarUrl())).andExpect(status().isOk()).andExpect(content().string(""));
-        mvc.perform(multipart("/api/v1/admin/profile/avatar").file(file).param("version", ""+before.version()).with(user("admin")).with(csrf()))
+        mvc.perform(multipart("/api/v1/admin/profile/avatar").file(file).param("version", ""+before.version()).with(user("admin").roles("ADMIN")).with(csrf()))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SETTINGS_VERSION_CONFLICT"));
         assertThat(settings.publicSettings().avatarUrl()).isEqualTo(saved.avatarUrl());
         mvc.perform(get(saved.avatarUrl())).andExpect(status().isOk());
-        mvc.perform(multipart("/api/v1/admin/profile/avatar").file(file).param("version", ""+saved.version()).with(user("admin")).with(csrf()))
+        mvc.perform(multipart("/api/v1/admin/profile/avatar").file(file).param("version", ""+saved.version()).with(user("admin").roles("ADMIN")).with(csrf()))
             .andExpect(status().isOk());
         mvc.perform(get(saved.avatarUrl())).andExpect(status().isNotFound());
     }
@@ -115,8 +115,8 @@ class AdminPersonalTaxonomyTest {
         var item = taxonomy.management(TaxonomyMapper.Kind.TAG).stream().filter(v -> v.name().equals(tag)).findFirst().orElseThrow();
         assertThat(item.draftCount()).isEqualTo(1); assertThat(item.historyCount()).isEqualTo(1); assertThat(item.referenceCount()).isEqualTo(1);
         mvc.perform(get("/api/v1/admin/taxonomy/tags")).andExpect(status().isUnauthorized());
-        mvc.perform(delete("/api/v1/admin/taxonomy/tags").param("name",tag).with(user("admin"))).andExpect(status().isForbidden());
-        mvc.perform(delete("/api/v1/admin/taxonomy/tags").param("name",tag).with(user("admin")).with(csrf()))
+        mvc.perform(delete("/api/v1/admin/taxonomy/tags").param("name",tag).with(user("admin").roles("ADMIN"))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/admin/taxonomy/tags").param("name",tag).with(user("admin").roles("ADMIN")).with(csrf()))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TAXONOMY_IN_USE"));
         var published = contents.publish(saved.id(), new VersionInput(saved.version(), null, true));
         contents.save(published.id(), new ArticleInput(published.version(), published.slug(), "Title", "", "# Title\n\nChanged", List.of(), null, "未分类"));
@@ -129,11 +129,11 @@ class AdminPersonalTaxonomyTest {
         trash.trash(saved.id(), new VersionInput(current.version()));
         assertThat(taxonomy.management(TaxonomyMapper.Kind.TAG).stream().filter(v -> v.name().equals(tag)).findFirst().orElseThrow().trashCount()).isEqualTo(1);
         assertThatThrownBy(() -> taxonomy.delete(TaxonomyMapper.Kind.TAG,tag)).isInstanceOf(space.raychi.wellspring.api.ApiException.class);
-        mvc.perform(delete("/api/v1/admin/taxonomy/categories").param("name","未分类").with(user("admin")).with(csrf()))
+        mvc.perform(delete("/api/v1/admin/taxonomy/categories").param("name","未分类").with(user("admin").roles("ADMIN")).with(csrf()))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TAXONOMY_PROTECTED"));
         String unused = "unused-"+shortId();
         taxonomy.createTag(new NameDto(unused));
-        mvc.perform(put("/api/v1/admin/taxonomy/tags").with(user("admin")).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/v1/admin/taxonomy/tags").with(user("admin").roles("ADMIN")).with(csrf()).contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsString(new TaxonomyManagement.Rename(unused,unused+"-new")))).andExpect(status().isNoContent());
         taxonomy.delete(TaxonomyMapper.Kind.TAG,unused+"-new");
         assertThat(catalog.exists(TaxonomyMapper.Kind.TAG,unused+"-new")).isFalse();

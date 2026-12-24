@@ -75,7 +75,7 @@ class ContentExportTest {
         var published = contents.publish(saved.id(), new VersionInput(saved.version(), null, true));
         var edited = contents.save(published.id(), new ArticleInput(published.version(), published.slug(), "私密", "工作摘要",
             "# 私密\n\n![旧图](" + image.url() + ")", List.of("private"), image.url(), "未分类", true));
-        var response = mvc.perform(get(endpoint(edited.id(), edited.version())).with(user("owner")))
+        var response = mvc.perform(get(endpoint(edited.id(), edited.version())).with(user("owner").roles("ADMIN")))
             .andExpect(status().isOk()).andExpect(content().contentType("application/zip"))
             .andExpect(header().string("Cache-Control", "no-store"))
             .andExpect(header().string("X-Content-Type-Options", "nosniff"))
@@ -112,11 +112,11 @@ class ContentExportTest {
         assertThat(files.keySet()).containsExactly("draft.md", "content.json", "manifest.json");
         assertThat(json.readTree(files.get("content.json")).path("published").isNull()).isTrue();
         mvc.perform(get(endpoint(saved.id(), saved.version()))).andExpect(status().isUnauthorized());
-        mvc.perform(get(endpoint(saved.id(), saved.version() - 1)).with(user("owner")))
+        mvc.perform(get(endpoint(saved.id(), saved.version() - 1)).with(user("owner").roles("ADMIN")))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERSION_CONFLICT"));
-        mvc.perform(get("/api/v1/admin/contents/" + saved.id() + "/export").with(user("owner"))).andExpect(status().isBadRequest());
-        mvc.perform(get(endpoint(saved.id(), -1)).with(user("owner"))).andExpect(status().isBadRequest());
-        mvc.perform(get(endpoint("missing", 1)).with(user("owner"))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/admin/contents/" + saved.id() + "/export").with(user("owner").roles("ADMIN"))).andExpect(status().isBadRequest());
+        mvc.perform(get(endpoint(saved.id(), -1)).with(user("owner").roles("ADMIN"))).andExpect(status().isBadRequest());
+        mvc.perform(get(endpoint("missing", 1)).with(user("owner").roles("ADMIN"))).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/public/contents/POST/" + saved.slug() + "/export")).andExpect(status().isNotFound());
     }
 
@@ -126,14 +126,14 @@ class ContentExportTest {
         var file = Path.of("target/export-assets", image.id().replace("-", ""));
         createdFiles.add(file);
         db.update("UPDATE assets SET byte_size=? WHERE id=?", 64L * 1024 * 1024 + 1, image.id());
-        mvc.perform(get(endpoint(draft.id(), draft.version())).with(user("owner")))
+        mvc.perform(get(endpoint(draft.id(), draft.version())).with(user("owner").roles("ADMIN")))
             .andExpect(status().isPayloadTooLarge()).andExpect(jsonPath("$.code").value("CONTENT_EXPORT_TOO_LARGE"));
         db.update("UPDATE assets SET byte_size=? WHERE id=?", Files.size(file), image.id());
         Files.write(file, new byte[]{1}, java.nio.file.StandardOpenOption.APPEND);
-        mvc.perform(get(endpoint(draft.id(), draft.version())).with(user("owner")))
+        mvc.perform(get(endpoint(draft.id(), draft.version())).with(user("owner").roles("ADMIN")))
             .andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value("CONTENT_EXPORT_FAILED"));
         Files.delete(file);
-        mvc.perform(get(endpoint(draft.id(), draft.version())).with(user("owner")))
+        mvc.perform(get(endpoint(draft.id(), draft.version())).with(user("owner").roles("ADMIN")))
             .andExpect(status().isInternalServerError()).andExpect(content().contentTypeCompatibleWith("application/json"))
             .andExpect(jsonPath("$.code").value("CONTENT_EXPORT_FAILED"))
             .andExpect(header().doesNotExist("Content-Disposition"));
@@ -149,7 +149,7 @@ class ContentExportTest {
         assertThat(json.readTree(files.get("content.json")).path("attachments").size()).isEqualTo(256);
         var extra = assets.upload(draft.id(), png());
         createdFiles.add(Path.of("target/export-assets", extra.id().replace("-", "")));
-        mvc.perform(get(endpoint(draft.id(), draft.version())).with(user("owner")))
+        mvc.perform(get(endpoint(draft.id(), draft.version())).with(user("owner").roles("ADMIN")))
             .andExpect(status().isPayloadTooLarge()).andExpect(jsonPath("$.code").value("CONTENT_EXPORT_TOO_LARGE"));
     }
 

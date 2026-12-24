@@ -80,7 +80,7 @@ public class AgentController {
   org.springframework.web.servlet.mvc.method.annotation.SseEmitter events(@PathVariable String id, Principal principal, jakarta.servlet.http.HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response) {
     if (!(principal instanceof org.springframework.security.core.Authentication auth)
         || !(auth.getPrincipal() instanceof space.raychi.wellspring.service.AdminPrincipal owner))
-      throw AgentClient.error(401, "AUTH_REQUIRED");
+      throw new space.raychi.wellspring.api.ApiException(HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED", "请先登录。");
     var initial = writing.get(id, principal.getName()); // Check task ownership before opening a stream.
     var session = request.getSession(false);
     response.setHeader("Cache-Control", "no-store, no-cache, no-transform");

@@ -26,14 +26,15 @@ import space.raychi.wellspring.api.ApiException;
 
 @Service
 public class AnalyticsService {
-    public static final class SessionBudget {
-        private final java.util.function.LongSupplier millis;
+    public static final class SessionBudget implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        private transient java.util.function.LongSupplier millis;
         public SessionBudget() { this(System::currentTimeMillis); }
         public SessionBudget(java.util.function.LongSupplier millis) { this.millis = java.util.Objects.requireNonNull(millis); }
         private long minute = -1;
         private int count;
         synchronized boolean accept() {
-            long now = millis.getAsLong() / 60_000;
+            long now = (millis != null ? millis.getAsLong() : System.currentTimeMillis()) / 60_000;
             if (minute != now) { minute = now; count = 0; }
             return ++count <= 60;
         }
@@ -60,11 +61,14 @@ public class AnalyticsService {
         return collect(input, requestOrigin, userAgent, excluded, budget, null);
     }
     public String collect(JsonNode input, String requestOrigin, String userAgent, boolean excluded, SessionBudget budget, String clientIp) {
+        return collect(input, requestOrigin, userAgent, excluded, () -> budget, clientIp);
+    }
+    public String collect(JsonNode input, String requestOrigin, String userAgent, boolean excluded, java.util.function.Supplier<SessionBudget> budgetSupplier, String clientIp) {
         if (!origin.equals(requestOrigin)) throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "请求来源无效。");
         if (excluded || userAgent == null || userAgent.isBlank()
                 || userAgent.toLowerCase(Locale.ROOT).matches(".*(bot|crawl|spider|slurp|headless|preview).*")) return null;
         if (!settings.collectionEnabled()) return null;
-        if (!budget.accept()) throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "ANALYTICS_RATE_LIMITED", "采集请求过于频繁。");
+        if (!budgetSupplier.get().accept()) throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "ANALYTICS_RATE_LIMITED", "采集请求过于频繁。");
         if (input == null || !input.isObject()) throw bad();
         var names = input.fieldNames();
         while (names.hasNext()) if (!Set.of("id", "path", "occurredAt", "visitorId", "source").contains(names.next())) throw bad();

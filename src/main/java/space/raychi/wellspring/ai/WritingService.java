@@ -245,9 +245,9 @@ public class WritingService {
           object.put("kind", "replacement");
         else if (proposal.has("documentId") && proposal.has("newText")) object.put("kind", "document");
         else if (proposal.has("englishTitle")) {
-          String title = string(proposal, "title", 200, false);
-          String summary = string(proposal, "summary", 600, false);
-          String english = string(proposal, "englishTitle", 300, false);
+          String title = protocolString(proposal, "title", 200);
+          String summary = protocolString(proposal, "summary", 600);
+          String english = protocolString(proposal, "englishTitle", 300);
           String slug = english.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
           if (slug.isBlank()) throw AgentClient.error(502, "AGENT_PROTOCOL_ERROR");
           slug = String.join("-", Arrays.stream(slug.split(" +")).limit(5).toList());
@@ -275,5 +275,12 @@ public class WritingService {
           .put("retryable", task.path("error").path("retryable").asBoolean());
     }
     return out;
+  }
+
+  private static String protocolString(JsonNode node, String field, int max) {
+    JsonNode value = node.path(field);
+    if (!value.isTextual() || value.asText().isBlank() || value.asText().length() > max)
+      throw AgentClient.error(502, "AGENT_PROTOCOL_ERROR");
+    return value.asText();
   }
 }

@@ -70,6 +70,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/public/analytics/events").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
                 .requestMatchers(HttpMethod.HEAD, "/api/v1/public/**").permitAll()
+                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint((request, response, ex) -> {
@@ -81,8 +82,8 @@ public class SecurityConfig {
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                     response.setContentType("application/json;charset=UTF-8");
                     String code = ex instanceof org.springframework.security.web.csrf.CsrfException
-                            ? "CSRF_INVALID" : "ACCESS_DENIED";
-                    mapper.writeValue(response.getWriter(), ApiErrors.body(request, code, "请求未获授权。"));
+                            ? "CSRF_INVALID" : "FORBIDDEN";
+                    mapper.writeValue(response.getWriter(), ApiErrors.body(request, code, "没有权限执行此操作。"));
                 }));
         return http.build();
     }

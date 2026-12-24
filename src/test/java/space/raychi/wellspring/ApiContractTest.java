@@ -46,7 +46,7 @@ class ApiContractTest {
     @Autowired JdbcTemplate db;
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void jsonResponsesExposeDtosAndKeepCreationLocation() throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/admin/articles").with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -62,7 +62,7 @@ class ApiContractTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void malformedRequestsAndBusinessFailuresUseOneErrorContract() throws Exception {
         assertError(mvc.perform(post("/api/v1/admin/contents?type=ARTICLE").with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content("{"))
@@ -105,7 +105,7 @@ class ApiContractTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "ADMIN")
     void imageGetAndHeadKeepBinaryHeadersAndDraftAuthorization() throws Exception {
         var draft = articles.create(null);
         var output = new ByteArrayOutputStream();

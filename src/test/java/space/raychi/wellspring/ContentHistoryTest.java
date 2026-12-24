@@ -147,24 +147,24 @@ class ContentHistoryTest {
         String list = "/api/v1/admin/contents/" + article.id() + "/revisions";
         String detail = list + "/" + revision.id();
         mvc.perform(get(list)).andExpect(status().isUnauthorized());
-        mvc.perform(get(list).with(user("owner"))).andExpect(status().isOk())
+        mvc.perform(get(list).with(user("owner").roles("ADMIN"))).andExpect(status().isOk())
             .andExpect(header().string("Cache-Control", "no-store"))
             .andExpect(header().exists("X-Request-Id"))
             .andExpect(jsonPath("$.items[0].bodyMarkdown").doesNotExist())
             .andExpect(jsonPath("$.items[0].snapshot").doesNotExist());
-        mvc.perform(get(detail).with(user("owner"))).andExpect(status().isOk())
+        mvc.perform(get(detail).with(user("owner").roles("ADMIN"))).andExpect(status().isOk())
             .andExpect(jsonPath("$.snapshot.bodyMarkdown").value(article.bodyMarkdown()));
-        mvc.perform(get("/api/v1/admin/contents/" + other.id() + "/revisions/" + revision.id()).with(user("owner")))
+        mvc.perform(get("/api/v1/admin/contents/" + other.id() + "/revisions/" + revision.id()).with(user("owner").roles("ADMIN")))
             .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("CONTENT_REVISION_NOT_FOUND"));
-        mvc.perform(get(list + "?pageSize=51").with(user("owner"))).andExpect(status().isBadRequest());
-        mvc.perform(post(detail + "/restore").with(user("owner")).contentType("application/json")
+        mvc.perform(get(list + "?pageSize=51").with(user("owner").roles("ADMIN"))).andExpect(status().isBadRequest());
+        mvc.perform(post(detail + "/restore").with(user("owner").roles("ADMIN")).contentType("application/json")
             .content("{\"expectedVersion\":" + article.version() + "}")).andExpect(status().isForbidden());
-        mvc.perform(post(detail + "/restore").with(user("owner")).with(csrf()).contentType("application/json")
+        mvc.perform(post(detail + "/restore").with(user("owner").roles("ADMIN")).with(csrf()).contentType("application/json")
             .content("{}")).andExpect(status().isBadRequest());
-        mvc.perform(post(detail + "/restore").with(user("owner")).with(csrf()).contentType("application/json")
+        mvc.perform(post(detail + "/restore").with(user("owner").roles("ADMIN")).with(csrf()).contentType("application/json")
             .content("{\"expectedVersion\":0}")).andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("ARTICLE_VERSION_CONFLICT"));
-        mvc.perform(post(detail + "/restore").with(user("owner")).with(csrf()).contentType("application/json")
+        mvc.perform(post(detail + "/restore").with(user("owner").roles("ADMIN")).with(csrf()).contentType("application/json")
             .content("{\"expectedVersion\":" + article.version() + "}")).andExpect(status().isOk())
             .andExpect(header().string("Cache-Control", "no-store"));
     }
