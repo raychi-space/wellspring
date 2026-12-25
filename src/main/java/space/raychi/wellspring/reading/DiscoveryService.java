@@ -27,7 +27,7 @@ public class DiscoveryService {
     public DiscoveryService(AiHotClient client, ObjectMapper json) { this(client, json, Clock.systemUTC()); }
     DiscoveryService(AiHotClient client, ObjectMapper json, Clock clock) { this.client = client; this.json = json; this.clock = clock; }
 
-    public synchronized ObjectNode page(Map<String, String> query) {
+    public ObjectNode page(Map<String, String> query) {
         String view = query.getOrDefault("view", "hot"), period = query.getOrDefault("period", "daily");
         String key = query.getOrDefault("key", "latest"), cursor = query.getOrDefault("cursor", "");
         Set<String> keys = switch (view) {
@@ -42,9 +42,13 @@ public class DiscoveryService {
         page.putArray("items"); page.putArray("issues"); page.putNull("report"); page.putNull("nextCursor"); page.putNull("updatedAt");
         if (!client.enabled) return page;
         String cacheKey = view + ":" + period + ":" + key + ":" + cursor;
-        long now = clock.millis(); Cached saved = cache.get(cacheKey);
-        if (saved != null && now - saved.at < 60_000) return saved.body.deepCopy();
-        checkedAt = Instant.now(clock);
+        long now = clock.millis();
+        Cached saved;
+        synchronized (cache) {
+            saved = cache.get(cacheKey);
+            if (saved != null && now - saved.at < 60_000) return saved.body.deepCopy();
+            checkedAt = Instant.now(clock);
+        }
         try {
             long deadline = System.currentTimeMillis() + 4000;
             switch (view) {
@@ -53,13 +57,16 @@ public class DiscoveryService {
                 case "reports" -> reports(page, period, key, deadline);
                 default -> throw invalid();
             }
-            successAt = Instant.now(clock);
             Instant newest = null;
             for (JsonNode row : page.path("items")) newest = later(newest, row.path("publishedAt"));
             newest = later(newest, page.path("report").path("generatedAt"));
-            time(page, "updatedAt", newest); updatedAt = newest;
-            cache.put(cacheKey, new Cached(page.deepCopy(), now));
-            if (cache.size() > 64) cache.remove(cache.keySet().iterator().next());
+            time(page, "updatedAt", newest);
+            synchronized (cache) {
+                successAt = Instant.now(clock);
+                updatedAt = newest;
+                cache.put(cacheKey, new Cached(page.deepCopy(), now));
+                if (cache.size() > 64) cache.remove(cache.keySet().iterator().next());
+            }
             return page;
         } catch (AiHotClient.Unavailable | IllegalStateException ex) {
             if (saved != null && now - saved.at < 900_000) return saved.body.deepCopy().put("stale", true);
@@ -69,24 +76,29 @@ public class DiscoveryService {
         }
     }
 
-    public synchronized ObjectNode status() {
+    public ObjectNode status() {
         boolean connected = false;
+        Instant checked = null;
         if (client.enabled) {
-            checkedAt = Instant.now(clock);
+            checked = Instant.now(clock);
+            synchronized (cache) { checkedAt = checked; }
             try {
                 Instant newest = null;
                 for (JsonNode row : array(client.get("/api/v1/items?mode=all&window=7d&by=timeline&limit=1", System.currentTimeMillis() + 1800), "items")) {
                     JsonNode published = row.path("publishedAt");
                     newest = later(newest, published.isNull() || published.isMissingNode() ? row.path("discoveredAt") : published);
                 }
-                updatedAt = newest; connected = true; successAt = checkedAt;
+                connected = true;
+                synchronized (cache) { updatedAt = newest; successAt = checked; }
             }
             catch (AiHotClient.Unavailable | IllegalStateException ignored) { /* Public, safe state only. */ }
         }
         ObjectNode state = json.createObjectNode().put("mode", "aihot")
                 .put("configured", client.enabled).put("connected", connected).put("legacyActive", false);
         state.put("managementConfigured", client.managementConfigured());
-        time(state, "checkedAt", checkedAt); time(state, "lastSuccessAt", successAt); time(state, "updatedAt", updatedAt);
+        synchronized (cache) {
+            time(state, "checkedAt", checkedAt); time(state, "lastSuccessAt", successAt); time(state, "updatedAt", updatedAt);
+        }
         return state;
     }
 

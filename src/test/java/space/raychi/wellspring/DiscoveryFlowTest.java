@@ -32,7 +32,7 @@ class DiscoveryFlowTest {
         mvc.perform(get("/api/v1/admin/reading/integration")).andExpect(status().isUnauthorized());
     }
 
-    @Test @WithMockUser void managementIsReadOnlyAndOldScheduledWorkCannotBeTriggered() throws Exception {
+    @Test @WithMockUser(roles = "ADMIN") void managementIsReadOnlyAndOldScheduledWorkCannotBeTriggered() throws Exception {
         int sources = db.queryForObject("SELECT count(*) FROM reading_sources", Integer.class);
         mvc.perform(get("/api/v1/admin/reading/integration")).andExpect(status().isOk())
             .andExpect(jsonPath("$.legacyActive").value(false)).andExpect(jsonPath("$.connected").value(false));

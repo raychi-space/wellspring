@@ -34,7 +34,7 @@ class AnalyticsUnconfiguredTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false,\"version\":0}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false))
                 .andExpect(jsonPath("$.version").value(1));
-        mvc.perform(get("/api/v1/admin/analytics/report?from=2026-10-01&to=2026-10-09").with(user("owner")))
+        mvc.perform(get("/api/v1/admin/analytics/report?from=2026-10-01&to=2026-10-09").with(user("owner").roles("ADMIN")))
                 .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("ANALYTICS_DISABLED"));
     }
 }
