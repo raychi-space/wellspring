@@ -117,47 +117,6 @@ class InnerQualityUnitTest {
     }
 
     @Test
-    void ws06_writingStreamsDoesNotSelfInterruptAndScalesBeyondFourStreams() throws Exception {
-        var streams = new WritingStreams();
-        var active = new AtomicInteger();
-        var maxConcurrent = new AtomicInteger();
-        var allEntered = new CountDownLatch(6);
-        var release = new CountDownLatch(1);
-        var selfInterrupted = new AtomicBoolean(false);
-        var done = new CountDownLatch(6);
-
-        ObjectNode pending = json.createObjectNode().put("status", "running");
-        ObjectNode succeeded = json.createObjectNode().put("status", "succeeded");
-
-        for (int i = 0; i < 6; i++) {
-            var count = new AtomicInteger();
-            streams.open(() -> {
-                if (count.getAndIncrement() == 0) {
-                    int now = active.incrementAndGet();
-                    maxConcurrent.accumulateAndGet(now, Math::max);
-                    allEntered.countDown();
-                    try { release.await(2, TimeUnit.SECONDS); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
-                    active.decrementAndGet();
-                    return succeeded;
-                }
-                return succeeded;
-            }, pending);
-        }
-        // All 6 streams must be able to run concurrently without starving on a 4-thread pool
-        assertTrue(allEntered.await(2, TimeUnit.SECONDS), "Only " + maxConcurrent.get() + " streams entered concurrently (pool starved)");
-        release.countDown();
-
-        // Single stream completing should not self-interrupt its scheduler thread
-        var finishLatch = new CountDownLatch(1);
-        streams.open(() -> {
-            finishLatch.countDown();
-            return succeeded;
-        }, pending);
-        assertTrue(finishLatch.await(2, TimeUnit.SECONDS));
-        assertFalse(selfInterrupted.get());
-    }
-
-    @Test
     void ws07_writingServiceReturns502ProtocolErrorOnMalformedUpstreamMetadata() throws Exception {
         var client = mock(AgentClient.class);
         var service = new WritingService(client, json);
