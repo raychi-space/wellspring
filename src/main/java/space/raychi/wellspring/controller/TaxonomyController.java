@@ -26,7 +26,9 @@ public class TaxonomyController {
     ResponseEntity<List<NameDto>> categories() { return ApiResponses.ok(taxonomy.categories()); }
 
     @GetMapping("/api/v1/public/tags")
-    ResponseEntity<List<NameDto>> tags() { return ApiResponses.ok(taxonomy.tags()); }
+    ResponseEntity<List<NameDto>> tags(@RequestParam(required = false) String type) {
+        return ApiResponses.ok(taxonomy.tags(type));
+    }
 
     @GetMapping("/api/v1/admin/taxonomy/{kind}")
     ResponseEntity<List<Item>> management(@PathVariable String kind) {

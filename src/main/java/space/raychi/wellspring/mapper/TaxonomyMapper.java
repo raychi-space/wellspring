@@ -51,6 +51,15 @@ public class TaxonomyMapper {
                 (rs, n) -> new TaxonomyEntity(rs.getString("name"), rs.getTimestamp("created_at").toInstant()));
     }
 
+    public List<String> selectPublishedTagNames(String normalizedType) {
+        String sql = switch (normalizedType) {
+            case "POST" -> "SELECT DISTINCT t.name FROM public_content_tags t JOIN articles a ON a.id = t.article_id WHERE a.status = 'PUBLISHED' AND a.content_type IN ('POST', 'THOUGHT') ORDER BY t.name";
+            case "ARTICLE" -> "SELECT DISTINCT t.name FROM public_content_tags t JOIN articles a ON a.id = t.article_id WHERE a.status = 'PUBLISHED' AND a.content_type = 'ARTICLE' ORDER BY t.name";
+            default -> throw new IllegalArgumentException("Unsupported normalized content type: " + normalizedType);
+        };
+        return db.query(sql, (rs, n) -> rs.getString("name"));
+    }
+
     public boolean exists(Kind kind, String name) {
         Integer count = db.queryForObject("SELECT COUNT(*) FROM " + kind.table + " WHERE name=?", Integer.class, name);
         return count != null && count > 0;
