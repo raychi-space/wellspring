@@ -150,7 +150,7 @@ class AdminPersonalTaxonomyTest {
                 catalog.lock(); locked.countDown();
                 try { if (!proceed.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new IllegalStateException("timeout"); }
                 catch (InterruptedException e) { throw new RuntimeException(e); }
-                return contents.create("POST",new ArticleInput(null,null,"","","reference",List.of(name),null,null));
+                return contents.create("POST",new ArticleInput(null,null,"","","reference #" + name,List.of(),null,null));
             }));
             assertThat(locked.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
             var remover = executor.submit(() -> { taxonomy.delete(TaxonomyMapper.Kind.TAG,name); return true; });

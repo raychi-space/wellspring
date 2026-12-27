@@ -1,16 +1,17 @@
 package space.raychi.wellspring.search;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import space.raychi.wellspring.api.ApiException;
 import space.raychi.wellspring.dto.SearchResult;
 import space.raychi.wellspring.dto.SearchResult.Hit;
-
-import org.springframework.http.*;
 import space.raychi.wellspring.mapper.SearchVisibilityMapper;
-
-import space.raychi.wellspring.api.ApiException;
-
-import java.util.*;
-import org.springframework.stereotype.Service;
 
 @Service
 public class SearchService {
@@ -18,13 +19,19 @@ public class SearchService {
     private final SearchState state;
     private final SearchWorker worker;
     private final SearchVisibilityMapper visibility;
+    private final ObjectMapper json;
 
     public SearchService(
-            SearchClient client, SearchState state, SearchWorker worker, SearchVisibilityMapper visibility) {
+            SearchClient client,
+            SearchState state,
+            SearchWorker worker,
+            SearchVisibilityMapper visibility,
+            ObjectMapper json) {
         this.client = client;
         this.state = state;
         this.worker = worker;
         this.visibility = visibility;
+        this.json = json;
     }
 
     private static ApiException invalid() {
@@ -95,7 +102,10 @@ public class SearchService {
                         SearchState.projectionTitle(
                                 title,
                                 SearchState.plain((String) current.get("generated_title_body")));
-            String href = (kind.equals("article") ? "/writing/" : "/posts/") + current.get("slug");
+            String bodyMarkdown = kind.equals("post") ? (String) current.get("generated_title_body") : null;
+            Instant publishedAt = kind.equals("post") ? toInstant(current.get("published_at")) : null;
+            List<String> tags = kind.equals("post") ? parseTags((String) current.get("public_tags")) : null;
+            String href = kind.equals("article") ? "/writing/" + current.get("slug") : "/posts";
             hits.add(
                     new Hit(
                             id,
@@ -104,7 +114,10 @@ public class SearchService {
                             title,
                             candidate.path("snippet").asText(),
                             candidate.path("score").asDouble(),
-                            href));
+                            href,
+                            bodyMarkdown,
+                            publishedAt,
+                            tags));
         }
         JsonNode next = result.get("nextOffset");
         Integer nextOffset = next == null || next.isNull() ? null : next.asInt();
@@ -123,5 +136,21 @@ public class SearchService {
     public Map<String, Object> restore() {
         try { return worker.restore(); }
         catch (SearchClient.Failure ex) { throw unavailable(); }
+    }
+
+    private static Instant toInstant(Object raw) {
+        if (raw instanceof Instant instant) return instant;
+        if (raw instanceof java.util.Date date) return date.toInstant();
+        if (raw instanceof java.time.OffsetDateTime odt) return odt.toInstant();
+        return null;
+    }
+
+    private List<String> parseTags(String raw) {
+        if (raw == null || raw.isBlank()) return List.of();
+        try {
+            return json.readValue(raw, new TypeReference<List<String>>() {});
+        } catch (JsonProcessingException ex) {
+            return List.of();
+        }
     }
 }

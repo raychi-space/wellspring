@@ -53,8 +53,9 @@ class DeferredTagsTest {
         for (String type : List.of("POST", "ARTICLE")) {
             String name = tag + type;
             var draft = contents.create(type, null);
+            String body = "POST".equals(type) ? "正文 #" + name : "# 标题\n\n正文";
             var saved = contents.save(draft.id(), new ArticleInput(draft.version(), draft.slug(), "标题", "摘要",
-                    "# 标题\n\n正文", List.of(name), null, null));
+                    body, List.of(name), null, null));
             assertThat(saved.tags()).containsExactly(name);
             assertThat(taxonomy.tags()).extracting(NameDto::name).doesNotContain(name);
             assertThatThrownBy(() -> contents.publish(saved.id(), new VersionInput(saved.version() - 1)))

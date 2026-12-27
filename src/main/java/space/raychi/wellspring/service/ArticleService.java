@@ -4,8 +4,12 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.Map;
+import java.util.TreeMap;
 import org.commonmark.node.AbstractVisitor;
 import org.commonmark.node.Heading;
 import org.commonmark.node.Text;
@@ -31,6 +35,7 @@ import space.raychi.wellspring.api.ApiException;
 import space.raychi.wellspring.api.PageResponse;
 import space.raychi.wellspring.dto.AdminArticle;
 import space.raychi.wellspring.dto.ArticleInput;
+import space.raychi.wellspring.dto.ContentMonth;
 import space.raychi.wellspring.dto.PublicArticle;
 import space.raychi.wellspring.dto.VersionInput;
 import space.raychi.wellspring.entity.ArticleDraftEntity;
@@ -44,6 +49,8 @@ import space.raychi.wellspring.mapper.TaxonomyMapper;
 @Service
 public class ArticleService {
     private static final Pattern SLUG = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
+    private static final Pattern MONTH = Pattern.compile("^\\d{4}-(?:0[1-9]|1[0-2])$");
+    private static final ZoneId SHANGHAI = ZoneId.of("Asia/Shanghai");
     private static final Pattern ASSET_URL = Pattern.compile("^/api/v1/public/assets/([0-9a-fA-F-]{36})/content$");
     private static final Parser MARKDOWN = Parser.builder().extensions(List.of(TablesExtension.create())).build();
     private final ArticleMapper articles;
@@ -146,10 +153,13 @@ public class ArticleService {
         return name;
     }
 
-    private String checkedTags(String type, List<String> value, String previous) {
+    private String checkedTags(String type, List<String> value, String markdown) {
         if (type.equals("THOUGHT")) {
             if (value != null && !value.isEmpty()) throw bad("思考不使用标签。");
             return "[]";
+        }
+        if (type.equals("POST")) {
+            return tagsJson(InlinePostTags.extract(markdown));
         }
         // Draft-only names are intentionally absent from the shared tag catalog.
         return tagsJson(value);
@@ -188,7 +198,7 @@ public class ArticleService {
         String summary = input == null ? "" : shortValue(input.summary(), 600, "摘要");
         String markdown = input == null ? "" : body(input.bodyMarkdown());
         if (kind.equals("ARTICLE")) title = documentTitle(markdown, title);
-        String tagData = checkedTags(kind, input == null ? null : input.tags(), null);
+        String tagData = checkedTags(kind, input == null ? null : input.tags(), markdown);
         String cover = input == null ? null : input.coverUrl();
         validateCover(cover);
         noImages(kind, markdown, cover);
@@ -243,12 +253,47 @@ public class ArticleService {
 
     @Transactional(readOnly = true)
     public PageResponse<PublicArticle> listPublic(int page, int pageSize, String contentType, String category, String tag, String sort) {
+        return listPublic(page, pageSize, contentType, category, tag, sort, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<PublicArticle> listPublic(int page, int pageSize, String contentType, String category, String tag,
+            String sort, String month, String monthMode) {
         pagination(page, pageSize);
         if (contentType != null) type(contentType);
         if (!List.of("latest", "oldest", "title").contains(sort)) throw bad("无效的排序方式。");
-        long total = articles.countPublished(contentType, category, tag);
-        var rows = articles.selectPublished(contentType, category, tag, sort, pageSize, (page - 1) * pageSize);
+        Instant publishedFrom = null;
+        Instant publishedBefore = null;
+        if (month != null && !month.isBlank()) {
+            String trimmed = month.trim();
+            if (!MONTH.matcher(trimmed).matches()) throw bad("无效的月份格式，请使用 YYYY-MM。");
+            String mode = (monthMode == null || monthMode.isBlank()) ? "until" : monthMode.trim();
+            if (!List.of("until", "exact").contains(mode)) throw bad("无效的月份筛选模式。");
+            YearMonth ym = YearMonth.parse(trimmed);
+            publishedBefore = ym.plusMonths(1).atDay(1).atStartOfDay(SHANGHAI).toInstant();
+            if ("exact".equals(mode)) {
+                publishedFrom = ym.atDay(1).atStartOfDay(SHANGHAI).toInstant();
+            }
+        } else if (monthMode != null && !monthMode.isBlank() && !List.of("until", "exact").contains(monthMode.trim())) {
+            throw bad("无效的月份筛选模式。");
+        }
+        long total = articles.countPublished(contentType, category, tag, publishedFrom, publishedBefore);
+        var rows = articles.selectPublished(contentType, category, tag, sort, publishedFrom, publishedBefore, pageSize, (page - 1) * pageSize);
         return new PageResponse<>(rows.stream().map(this::published).toList(), page, pageSize, total);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContentMonth> listPublicMonths(String contentType, String tag) {
+        String kind = contentType == null || contentType.isBlank() ? "POST" : type(contentType);
+        Map<YearMonth, Long> counts = new TreeMap<>(Comparator.reverseOrder());
+        for (Instant publishedAt : articles.selectPublishedTimestamps(kind, tag)) {
+            if (publishedAt == null) continue;
+            YearMonth ym = YearMonth.from(publishedAt.atZone(SHANGHAI));
+            counts.merge(ym, 1L, Long::sum);
+        }
+        return counts.entrySet().stream()
+                .map(entry -> new ContentMonth(entry.getKey().toString(), entry.getValue()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -284,7 +329,7 @@ public class ArticleService {
         String markdown = body(input.bodyMarkdown());
         if (current.type().equals("ARTICLE") && !Boolean.TRUE.equals(input.publicationMetadata())) title = documentTitle(markdown, documentTitle(current.draftBody(), "").isBlank() ? title : "");
         String effectiveType = displayType(current.type());
-        String tagData = checkedTags(effectiveType, input.tags(), current.draftTags());
+        String tagData = checkedTags(effectiveType, input.tags(), markdown);
         validateCover(input.coverUrl());
         noImages(effectiveType, markdown, input.coverUrl());
         String selectedCategory = category(effectiveType, input.category() == null

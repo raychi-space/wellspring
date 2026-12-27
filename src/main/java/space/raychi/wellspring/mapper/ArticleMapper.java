@@ -75,24 +75,37 @@ public class ArticleMapper {
         return db.query("SELECT * FROM articles" + filter.where() + " ORDER BY " + order + " LIMIT ? OFFSET ?", ArticleMapper::map, filter.args().toArray());
     }
 
-    private static Filter publicFilter(String type, String category, String tag) {
+    private static Filter publicFilter(String type, String category, String tag, Instant publishedFrom, Instant publishedBefore) {
         String where = " WHERE status='PUBLISHED'" + typeClause(type)
                 + (category == null || category.isBlank() ? "" : " AND content_type='ARTICLE' AND public_category=?")
-                + (tag == null || tag.isBlank() ? "" : " AND EXISTS (SELECT 1 FROM public_content_tags t WHERE t.article_id=articles.id AND t.name=?)");
+                + (tag == null || tag.isBlank() ? "" : " AND EXISTS (SELECT 1 FROM public_content_tags t WHERE t.article_id=articles.id AND t.name=?)")
+                + (publishedFrom == null ? "" : " AND published_at >= ?")
+                + (publishedBefore == null ? "" : " AND published_at < ?");
         List<Object> args = new ArrayList<>();
         if (type != null && !type.equals("POST")) args.add(type);
         if (category != null && !category.isBlank()) args.add(category);
         if (tag != null && !tag.isBlank()) args.add(tag);
+        if (publishedFrom != null) args.add(Timestamp.from(publishedFrom));
+        if (publishedBefore != null) args.add(Timestamp.from(publishedBefore));
         return new Filter(where, args);
     }
 
     public long countPublished(String type, String category, String tag) {
-        Filter filter = publicFilter(type, category, tag);
+        return countPublished(type, category, tag, null, null);
+    }
+
+    public long countPublished(String type, String category, String tag, Instant publishedFrom, Instant publishedBefore) {
+        Filter filter = publicFilter(type, category, tag, publishedFrom, publishedBefore);
         return db.queryForObject("SELECT COUNT(*) FROM articles" + filter.where(), Long.class, filter.args().toArray());
     }
 
     public List<ArticleEntity> selectPublished(String type, String category, String tag, String sort, int limit, int offset) {
-        Filter filter = publicFilter(type, category, tag);
+        return selectPublished(type, category, tag, sort, null, null, limit, offset);
+    }
+
+    public List<ArticleEntity> selectPublished(String type, String category, String tag, String sort,
+            Instant publishedFrom, Instant publishedBefore, int limit, int offset) {
+        Filter filter = publicFilter(type, category, tag, publishedFrom, publishedBefore);
         String order = switch (sort) {
             case "oldest" -> "published_at ASC,id ASC";
             case "title" -> "COALESCE(NULLIF(public_title,''),public_body) ASC,id ASC";
@@ -101,6 +114,12 @@ public class ArticleMapper {
         filter.args().add(limit); filter.args().add(offset);
         return db.query("SELECT * FROM articles" + filter.where() + " ORDER BY " + order + " LIMIT ? OFFSET ?",
                 ArticleMapper::map, filter.args().toArray());
+    }
+
+    public List<Instant> selectPublishedTimestamps(String type, String tag) {
+        Filter filter = publicFilter(type, null, tag, null, null);
+        return db.query("SELECT published_at FROM articles" + filter.where() + " AND published_at IS NOT NULL",
+                (rs, n) -> instant(rs, "published_at"), filter.args().toArray());
     }
 
     public void replacePublishedTags(String id, List<String> tags) {

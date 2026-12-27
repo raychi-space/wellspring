@@ -70,7 +70,7 @@ class ContentFlowTest {
                 var item = contents.create("POST", null);
                 ids.add(item.id());
                 item = contents.save(item.id(), new ArticleInput(item.version(), null, String.format("Page %02d", i), "",
-                        "Published body", List.of(tag), null, null));
+                        "Published body #" + tag, List.of(), null, null));
                 contents.publish(item.id(), new VersionInput(item.version()));
             }
             var first = contents.listPublic(1, 50, "POST", null, tag, "title");
@@ -86,7 +86,7 @@ class ContentFlowTest {
             assertThat(second.items().get(0).title()).isEqualTo("Page 50");
             assertThat(contents.listPublic(1, 50, "POST", null, lower).total()).isZero();
             var item = contents.getAdmin(ids.get(0));
-            item = contents.save(item.id(), new ArticleInput(item.version(), null, item.title(), "", "New draft", List.of(lower), null, null));
+            item = contents.save(item.id(), new ArticleInput(item.version(), null, item.title(), "", "New draft #" + lower, List.of(), null, null));
             assertThat(contents.listPublic(1, 50, "POST", null, tag).total()).isEqualTo(55);
             assertThat(contents.listPublic(1, 50, "POST", null, lower).total()).isZero();
             assertThat(contents.listAdmin(1, 50, "PUBLISHED", "POST", null, lower, "recent").total()).isEqualTo(1);
@@ -172,17 +172,17 @@ class ContentFlowTest {
         taxonomy.createTag(new NameDto("随笔"));
         var post = contents.create("POST", null);
         var savedPost = contents.save(post.id(), new ArticleInput(post.version(), null, "", "",
-                "第一版", List.of("随笔"), null, null));
+                "第一版 #随笔", List.of(), null, null));
         assertThatThrownBy(() -> contents.getPublic("POST", post.slug())).isInstanceOf(ApiException.class);
         var publishedPost = contents.publish(post.id(), new VersionInput(savedPost.version()));
-        assertThat(contents.getPublic("POST", post.slug()).bodyMarkdown()).isEqualTo("第一版");
+        assertThat(contents.getPublic("POST", post.slug()).bodyMarkdown()).isEqualTo("第一版 #随笔");
 
         var revised = contents.save(post.id(), new ArticleInput(publishedPost.version(), null, "", "",
-                "私人修改", List.of("随笔"), null, null));
-        assertThat(contents.getPublic("POST", post.slug()).bodyMarkdown()).isEqualTo("第一版");
+                "私人修改 #随笔", List.of(), null, null));
+        assertThat(contents.getPublic("POST", post.slug()).bodyMarkdown()).isEqualTo("第一版 #随笔");
         assertThat(contents.listPublic(1, 10, null, null, "随笔").items()).hasSize(1);
         contents.publish(post.id(), new VersionInput(revised.version()));
-        assertThat(contents.getPublic("POST", post.slug()).bodyMarkdown()).isEqualTo("私人修改");
+        assertThat(contents.getPublic("POST", post.slug()).bodyMarkdown()).isEqualTo("私人修改 #随笔");
 
         var hidden = contents.unpublish(post.id(), new VersionInput(revised.version() + 1));
         assertThat(hidden.status()).isEqualTo("DRAFT");

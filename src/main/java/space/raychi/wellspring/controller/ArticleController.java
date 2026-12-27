@@ -1,5 +1,7 @@
 package space.raychi.wellspring.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -13,22 +15,42 @@ import space.raychi.wellspring.api.ApiResponses;
 import space.raychi.wellspring.api.PageResponse;
 import space.raychi.wellspring.dto.AdminArticle;
 import space.raychi.wellspring.dto.ArticleInput;
+import space.raychi.wellspring.dto.ContentMonth;
 import space.raychi.wellspring.dto.PublicArticle;
 import space.raychi.wellspring.dto.VersionInput;
 import space.raychi.wellspring.service.ArticleService;
+import space.raychi.wellspring.service.PublicFeedRateLimiter;
 
 @RestController
 public class ArticleController {
     private final ArticleService articles;
+    private final PublicFeedRateLimiter feedRateLimiter;
 
-    ArticleController(ArticleService articles) { this.articles = articles; }
+    ArticleController(ArticleService articles, PublicFeedRateLimiter feedRateLimiter) {
+        this.articles = articles;
+        this.feedRateLimiter = feedRateLimiter;
+    }
 
     @GetMapping("/api/v1/public/contents")
     ResponseEntity<PageResponse<PublicArticle>> publicContents(
+            HttpServletRequest request,
             @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "10") int pageSize,
             @RequestParam(required = false) String type, @RequestParam(required = false) String category,
-            @RequestParam(required = false) String tag, @RequestParam(defaultValue = "latest") String sort) {
-        return ApiResponses.ok(articles.listPublic(page, pageSize, type, category, tag, sort));
+            @RequestParam(required = false) String tag, @RequestParam(defaultValue = "latest") String sort,
+            @RequestParam(required = false) String month, @RequestParam(required = false) String monthMode) {
+        if ("POST".equals(type) || "THOUGHT".equals(type) || (month != null && !month.isBlank())) {
+            feedRateLimiter.check(request.getRemoteAddr());
+        }
+        return ApiResponses.ok(articles.listPublic(page, pageSize, type, category, tag, sort, month, monthMode));
+    }
+
+    @GetMapping("/api/v1/public/contents/months")
+    ResponseEntity<List<ContentMonth>> publicContentMonths(
+            HttpServletRequest request,
+            @RequestParam(defaultValue = "POST") String type,
+            @RequestParam(required = false) String tag) {
+        feedRateLimiter.check(request.getRemoteAddr());
+        return ApiResponses.ok(articles.listPublicMonths(type, tag));
     }
 
     @GetMapping("/api/v1/public/contents/{type}/{slug}")
