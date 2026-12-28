@@ -23,10 +23,14 @@ public class TaxonomyController {
     TaxonomyController(TaxonomyService taxonomy) { this.taxonomy = taxonomy; }
 
     @GetMapping("/api/v1/public/categories")
-    ResponseEntity<List<NameDto>> categories() { return ApiResponses.ok(taxonomy.categories()); }
+    ResponseEntity<List<NameDto>> categories(@RequestParam(required = false) String type) {
+        return ApiResponses.ok(taxonomy.categories(type));
+    }
 
     @GetMapping("/api/v1/public/tags")
-    ResponseEntity<List<NameDto>> tags() { return ApiResponses.ok(taxonomy.tags()); }
+    ResponseEntity<List<NameDto>> tags(@RequestParam(required = false) String type) {
+        return ApiResponses.ok(taxonomy.tags(type));
+    }
 
     @GetMapping("/api/v1/admin/taxonomy/{kind}")
     ResponseEntity<List<Item>> management(@PathVariable String kind) {

@@ -48,9 +48,10 @@ public class ArticleController {
     ResponseEntity<List<ContentMonth>> publicContentMonths(
             HttpServletRequest request,
             @RequestParam(defaultValue = "POST") String type,
+            @RequestParam(required = false) String category,
             @RequestParam(required = false) String tag) {
         feedRateLimiter.check(request.getRemoteAddr());
-        return ApiResponses.ok(articles.listPublicMonths(type, tag));
+        return ApiResponses.ok(articles.listPublicMonths(type, category, tag));
     }
 
     @GetMapping("/api/v1/public/contents/{type}/{slug}")
