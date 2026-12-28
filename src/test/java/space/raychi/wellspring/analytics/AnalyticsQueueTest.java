@@ -14,7 +14,11 @@ class AnalyticsQueueTest {
         var json = new ObjectMapper();
         var client = spy(new AnalyticsClient(json, "http://127.0.0.1:1", "fixture", "private-fixture-token", true));
         var entered = new CountDownLatch(1); var release = new CountDownLatch(1);
-        doAnswer(call -> { entered.countDown(); release.await(5, TimeUnit.SECONDS); return false; }).when(client).collect(any());
+        doAnswer(call -> {
+            entered.countDown();
+            try { release.await(5, TimeUnit.SECONDS); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            return false;
+        }).when(client).collect(any());
         var settings = mock(AnalyticsSettingsService.class);
         when(settings.collectionEnabled()).thenReturn(true);
         var service = new AnalyticsService(client, settings, "https://fixture.invalid");
@@ -38,7 +42,11 @@ class AnalyticsQueueTest {
         var json = new ObjectMapper();
         var client = spy(new AnalyticsClient(json, "http://127.0.0.1:1", "fixture", "private-fixture-token", true));
         var entered = new CountDownLatch(1); var release = new CountDownLatch(1);
-        doAnswer(call -> { entered.countDown(); release.await(5, TimeUnit.SECONDS); return false; }).when(client).collect(any());
+        doAnswer(call -> {
+            entered.countDown();
+            try { release.await(5, TimeUnit.SECONDS); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+            return false;
+        }).when(client).collect(any());
         var settings = mock(AnalyticsSettingsService.class);
         when(settings.collectionEnabled()).thenReturn(true);
         var service = new AnalyticsService(client, settings, "https://fixture.invalid");
