@@ -284,9 +284,14 @@ public class ArticleService {
 
     @Transactional(readOnly = true)
     public List<ContentMonth> listPublicMonths(String contentType, String tag) {
+        return listPublicMonths(contentType, null, tag);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContentMonth> listPublicMonths(String contentType, String category, String tag) {
         String kind = contentType == null || contentType.isBlank() ? "POST" : type(contentType);
         Map<YearMonth, Long> counts = new TreeMap<>(Comparator.reverseOrder());
-        for (Instant publishedAt : articles.selectPublishedTimestamps(kind, tag)) {
+        for (Instant publishedAt : articles.selectPublishedTimestamps(kind, category, tag)) {
             if (publishedAt == null) continue;
             YearMonth ym = YearMonth.from(publishedAt.atZone(SHANGHAI));
             counts.merge(ym, 1L, Long::sum);

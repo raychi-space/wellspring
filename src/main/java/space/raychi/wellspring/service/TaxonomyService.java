@@ -115,6 +115,17 @@ public class TaxonomyService {
     public List<NameDto> categories() { return list(Kind.CATEGORY); }
 
     @Transactional(readOnly = true)
+    public List<NameDto> categories(String type) {
+        if (type == null) return list(Kind.CATEGORY);
+        String normalized = switch (type) {
+            case "ARTICLE" -> "ARTICLE";
+            case "POST", "THOUGHT" -> "POST";
+            default -> throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "无效的内容类型。");
+        };
+        return taxonomy.selectPublishedCategoryNames(normalized).stream().map(NameDto::new).toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<NameDto> tags() { return list(Kind.TAG); }
 
     @Transactional(readOnly = true)

@@ -3376,6 +3376,22 @@
     "/public/categories": {
       "get": {
         "operationId": "listCategories",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "description": "Optional content type filter. When omitted, returns the full category catalog; when specified, returns only distinct categories attached to PUBLISHED content of that type (THOUGHT is treated as POST).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ARTICLE",
+                "POST",
+                "THOUGHT"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Available names",
@@ -3394,6 +3410,9 @@
                 "$ref": "#/components/headers/RequestId"
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -6130,6 +6149,15 @@
             "schema": {
               "type": "string",
               "default": "POST"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "Optional exact category name filter for ARTICLE content.",
+            "schema": {
+              "type": "string"
             }
           },
           {

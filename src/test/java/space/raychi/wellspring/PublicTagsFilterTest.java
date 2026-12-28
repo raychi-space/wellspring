@@ -118,4 +118,103 @@ class PublicTagsFilterTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
     }
+
+    @Test
+    void filtersPublishedCategoriesByContentTypeAndMonthsByCategory() throws Exception {
+        taxonomy.createCategory(new NameDto("empty-cat"));
+        taxonomy.createCategory(new NameDto("draft-cat"));
+        taxonomy.createCategory(new NameDto("live-cat"));
+        taxonomy.createCategory(new NameDto("unpub-cat"));
+        taxonomy.createCategory(new NameDto("trashed-cat"));
+        taxonomy.createCategory(new NameDto("months-cat-a"));
+        taxonomy.createCategory(new NameDto("months-cat-b"));
+
+        // Draft article (not published)
+        var draftArticle = contents.create("ARTICLE", null);
+        contents.save(draftArticle.id(), new ArticleInput(draftArticle.version(), draftArticle.slug(), "Draft Cat Article", "", "# Draft Cat Article\n\nBody", List.of(), null, "draft-cat"));
+
+        // Published article in live-cat
+        var liveDraft = contents.create("ARTICLE", null);
+        var liveSaved = contents.save(liveDraft.id(), new ArticleInput(liveDraft.version(), liveDraft.slug(), "Live Cat Article", "", "# Live Cat Article\n\nBody", List.of(), null, "live-cat"));
+        contents.publish(liveSaved.id(), new VersionInput(liveSaved.version(), null, true));
+
+        // Published then unpublished article in unpub-cat
+        var unpubDraft = contents.create("ARTICLE", null);
+        var unpubSaved = contents.save(unpubDraft.id(), new ArticleInput(unpubDraft.version(), unpubDraft.slug(), "Unpub Cat Article", "", "# Unpub Cat Article\n\nBody", List.of(), null, "unpub-cat"));
+        var unpubPub = contents.publish(unpubSaved.id(), new VersionInput(unpubSaved.version(), null, true));
+        contents.unpublish(unpubPub.id(), new VersionInput(unpubPub.version()));
+
+        // Published then trashed article in trashed-cat
+        var trashedDraft = contents.create("ARTICLE", null);
+        var trashedSaved = contents.save(trashedDraft.id(), new ArticleInput(trashedDraft.version(), trashedDraft.slug(), "Trashed Cat Article", "", "# Trashed Cat Article\n\nBody", List.of(), null, "trashed-cat"));
+        var trashedPub = contents.publish(trashedSaved.id(), new VersionInput(trashedSaved.version(), null, true));
+        trash.trash(trashedPub.id(), new VersionInput(trashedPub.version()));
+
+        // Published articles for monthly category filtering: 2 in months-cat-a, 1 in months-cat-b
+        var monthA1 = contents.create("ARTICLE", null);
+        var monthA1Saved = contents.save(monthA1.id(), new ArticleInput(monthA1.version(), monthA1.slug(), "Month A1", "", "# Month A1\n\nBody", List.of(), null, "months-cat-a"));
+        contents.publish(monthA1Saved.id(), new VersionInput(monthA1Saved.version(), null, true));
+
+        var monthA2 = contents.create("ARTICLE", null);
+        var monthA2Saved = contents.save(monthA2.id(), new ArticleInput(monthA2.version(), monthA2.slug(), "Month A2", "", "# Month A2\n\nBody", List.of(), null, "months-cat-a"));
+        contents.publish(monthA2Saved.id(), new VersionInput(monthA2Saved.version(), null, true));
+
+        var monthB1 = contents.create("ARTICLE", null);
+        var monthB1Saved = contents.save(monthB1.id(), new ArticleInput(monthB1.version(), monthB1.slug(), "Month B1", "", "# Month B1\n\nBody", List.of(), null, "months-cat-b"));
+        contents.publish(monthB1Saved.id(), new VersionInput(monthB1Saved.version(), null, true));
+
+        // Omitted type returns full catalog including empty/draft/unpublished/trashed categories
+        mvc.perform(get("/api/v1/public/categories"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[*].name", hasItems(
+                "未分类", "empty-cat", "draft-cat", "live-cat", "unpub-cat", "trashed-cat", "months-cat-a", "months-cat-b")));
+
+        // type=ARTICLE returns only categories with PUBLISHED articles
+        mvc.perform(get("/api/v1/public/categories").param("type", "ARTICLE"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[*].name", hasItems("live-cat", "months-cat-a", "months-cat-b")))
+            .andExpect(jsonPath("$[*].name", not(hasItem("empty-cat"))))
+            .andExpect(jsonPath("$[*].name", not(hasItem("draft-cat"))))
+            .andExpect(jsonPath("$[*].name", not(hasItem("unpub-cat"))))
+            .andExpect(jsonPath("$[*].name", not(hasItem("trashed-cat"))));
+
+        // type=POST / THOUGHT return empty list because posts have no category
+        mvc.perform(get("/api/v1/public/categories").param("type", "POST"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(0)));
+
+        mvc.perform(get("/api/v1/public/categories").param("type", "THOUGHT"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(0)));
+
+        // Blank or invalid type returns 400 VALIDATION_FAILED
+        mvc.perform(get("/api/v1/public/categories").param("type", ""))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        mvc.perform(get("/api/v1/public/categories").param("type", "INVALID"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+        // GET /api/v1/public/contents/months filters monthly counts by category
+        mvc.perform(get("/api/v1/public/contents/months")
+                .param("type", "ARTICLE")
+                .param("category", "months-cat-a"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].count").value(2));
+
+        mvc.perform(get("/api/v1/public/contents/months")
+                .param("type", "ARTICLE")
+                .param("category", "months-cat-b"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].count").value(1));
+
+        mvc.perform(get("/api/v1/public/contents/months")
+                .param("type", "ARTICLE")
+                .param("category", "empty-cat"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(0)));
+    }
 }

@@ -117,7 +117,11 @@ public class ArticleMapper {
     }
 
     public List<Instant> selectPublishedTimestamps(String type, String tag) {
-        Filter filter = publicFilter(type, null, tag, null, null);
+        return selectPublishedTimestamps(type, null, tag);
+    }
+
+    public List<Instant> selectPublishedTimestamps(String type, String category, String tag) {
+        Filter filter = publicFilter(type, category, tag, null, null);
         return db.query("SELECT published_at FROM articles" + filter.where() + " AND published_at IS NOT NULL",
                 (rs, n) -> instant(rs, "published_at"), filter.args().toArray());
     }

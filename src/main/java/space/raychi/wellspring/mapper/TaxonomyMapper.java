@@ -60,6 +60,15 @@ public class TaxonomyMapper {
         return db.query(sql, (rs, n) -> rs.getString("name"));
     }
 
+    public List<String> selectPublishedCategoryNames(String normalizedType) {
+        String sql = switch (normalizedType) {
+            case "ARTICLE" -> "SELECT DISTINCT public_category FROM articles WHERE status = 'PUBLISHED' AND content_type = 'ARTICLE' AND public_category IS NOT NULL AND public_category <> '' ORDER BY public_category";
+            case "POST" -> "SELECT DISTINCT public_category FROM articles WHERE status = 'PUBLISHED' AND content_type IN ('POST', 'THOUGHT') AND public_category IS NOT NULL AND public_category <> '' ORDER BY public_category";
+            default -> throw new IllegalArgumentException("Unsupported normalized content type: " + normalizedType);
+        };
+        return db.query(sql, (rs, n) -> rs.getString("public_category"));
+    }
+
     public boolean exists(Kind kind, String name) {
         Integer count = db.queryForObject("SELECT COUNT(*) FROM " + kind.table + " WHERE name=?", Integer.class, name);
         return count != null && count > 0;
